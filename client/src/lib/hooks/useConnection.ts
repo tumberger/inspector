@@ -154,6 +154,18 @@ export function useConnection({
   }, [oauthScope, sseUrl]);
 
   const pushHistory = (request: object, response?: object) => {
+    try {
+      // lightweight console tracing for debugging
+      const reqObj = request as any;
+      console.log(
+        "[inspector] request",
+        reqObj?.method || reqObj?.notification || "unknown",
+        reqObj,
+      );
+      if (response !== undefined) {
+        console.log("[inspector] response for", reqObj?.method, response);
+      }
+    } catch {}
     setRequestHistory((prev) => [
       ...prev,
       {
@@ -374,6 +386,12 @@ export function useConnection({
   const captureResponseHeaders = (response: Response): void => {
     const sessionId = response.headers.get("mcp-session-id");
     const protocolVersion = response.headers.get("mcp-protocol-version");
+    if (sessionId || protocolVersion) {
+      console.log("[inspector] capture headers", {
+        sessionId,
+        protocolVersion,
+      });
+    }
     if (sessionId && sessionId !== mcpSessionId) {
       setMcpSessionId(sessionId);
     }
@@ -386,7 +404,10 @@ export function useConnection({
     const clientCapabilities = {
       capabilities: {
         sampling: {},
-        elicitation: {},
+        elicitation: {
+          url: {},
+          form: {},
+        },
         roots: {
           listChanged: true,
         },
@@ -668,7 +689,10 @@ export function useConnection({
           ToolListChangedNotificationSchema,
           PromptListChangedNotificationSchema,
         ].forEach((notificationSchema) => {
-          client.setNotificationHandler(notificationSchema, onNotification);
+          client.setNotificationHandler(notificationSchema, (n) => {
+            console.log("[inspector] server notification", n.method);
+            return onNotification(n);
+          });
         });
 
         client.fallbackNotificationHandler = (
@@ -767,6 +791,16 @@ export function useConnection({
 
       if (onElicitationRequest) {
         client.setRequestHandler(ElicitRequestSchema, async (request) => {
+          try {
+            const params: any = (request as any).params || {};
+            const mode = params.mode;
+            const url = params.url;
+            const elicitationId = params.elicitationId;
+            console.log("[inspector] Elicitation received");
+            console.log("  mode:", mode);
+            if (elicitationId) console.log("  elicitationId:", elicitationId);
+            if (url) console.log("  URL:", url);
+          } catch {}
           return new Promise((resolve) => {
             onElicitationRequest(request, resolve);
           });

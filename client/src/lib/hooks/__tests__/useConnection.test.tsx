@@ -285,6 +285,7 @@ describe("useConnection", () => {
             const testRequest = {
               method: "elicitation/create",
               params: {
+                mode: "form" as const,
                 message: "test message",
                 requestedSchema: {
                   type: "object",
@@ -386,6 +387,7 @@ describe("useConnection", () => {
       const mockElicitationRequest: ElicitRequest = {
         method: "elicitation/create",
         params: {
+          mode: "form" as const,
           message: "Please provide your name",
           requestedSchema: {
             type: "object",
@@ -431,6 +433,7 @@ describe("useConnection", () => {
             const testRequest = {
               method: "elicitation/create",
               params: {
+                mode: "form" as const,
                 message: "test message",
                 requestedSchema: {
                   type: "object",
@@ -453,6 +456,7 @@ describe("useConnection", () => {
       const mockElicitationRequest: ElicitRequest = {
         method: "elicitation/create",
         params: {
+          mode: "form" as const,
           message: "Please provide your name",
           requestedSchema: {
             type: "object",

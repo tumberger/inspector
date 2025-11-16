@@ -475,6 +475,8 @@ const ToolsTab = ({
                       if (checkValidationErrors()) return;
 
                       try {
+                        // Pre-open a blank window in the user gesture to avoid popup blockers.
+                        // No pre-opened window; rely on direct open when elicitation arrives
                         setIsToolRunning(true);
                         await callTool(selectedTool.name, params);
                       } finally {

@@ -271,6 +271,32 @@ const App = () => {
     config,
     connectionType,
     onNotification: (notification) => {
+      // Auto-resolve URL elicitations when server notifies completion
+      if (notification.method === "notifications/elicitation/complete") {
+        const elicitationId = (notification as any).params?.elicitationId as
+          | string
+          | undefined;
+        if (elicitationId) {
+          setPendingElicitationRequests((prev) => {
+            const idx = prev.findIndex(
+              (r) =>
+                r.request.mode === "url" &&
+                (r.request as any).elicitationId === elicitationId,
+            );
+            if (idx !== -1) {
+              const match = prev[idx];
+              try {
+                match.resolve({ action: "accept" });
+              } catch (e) {
+                console.warn("Failed to resolve elicitation", elicitationId, e);
+              }
+              // remove resolved request from list
+              return prev.filter((r) => r.id !== match.id);
+            }
+            return prev;
+          });
+        }
+      }
       setNotifications((prev) => [...prev, notification as ServerNotification]);
     },
     onPendingRequest: (request, resolve, reject) => {
@@ -282,22 +308,56 @@ const App = () => {
     onElicitationRequest: (request, resolve) => {
       const currentTab = lastToolCallOriginTabRef.current;
 
-      setPendingElicitationRequests((prev) => [
-        ...prev,
-        {
-          id: nextRequestId.current++,
-          request: {
-            id: nextRequestId.current,
-            message: request.params.message,
-            requestedSchema: request.params.requestedSchema,
-          },
-          originatingTab: currentTab,
-          resolve,
-          decline: (error: Error) => {
-            console.error("Elicitation request rejected:", error);
-          },
+      // Support both SEP-1036 modes: form and url
+      const mode = (request as any).params?.mode as "form" | "url" | undefined;
+      const base = {
+        id: nextRequestId.current++,
+        originatingTab: currentTab,
+        resolve,
+        decline: (error: Error) => {
+          console.error("Elicitation request rejected:", error);
         },
-      ]);
+      } as any;
+
+      if (mode === "url") {
+        // Auto-open portal URL in a new tab/window to streamline user flow
+        const url = (request.params as any).url as string;
+        try {
+          // Open portal in a new tab/window; fall back to redirect if blocked
+          const w = window.open(url, "_blank", "noopener,noreferrer");
+          if (!w) {
+            window.location.assign(url);
+          }
+        } catch (e) {
+          console.warn("Failed to auto-open elicitation URL", e);
+        }
+        setPendingElicitationRequests((prev) => [
+          ...prev,
+          {
+            ...base,
+            request: {
+              mode: "url",
+              id: nextRequestId.current,
+              message: request.params.message as string,
+              url: (request.params as any).url as string,
+              elicitationId: (request.params as any).elicitationId as string,
+            },
+          },
+        ]);
+      } else {
+        setPendingElicitationRequests((prev) => [
+          ...prev,
+          {
+            ...base,
+            request: {
+              mode: "form",
+              id: nextRequestId.current,
+              message: request.params.message as string,
+              requestedSchema: (request.params as any).requestedSchema,
+            },
+          },
+        ]);
+      }
 
       setActiveTab("elicitations");
       window.location.hash = "elicitations";
@@ -601,6 +661,7 @@ const App = () => {
     id: number,
     response: ElicitationResponse,
   ) => {
+    console.log("[inspector] elicitation resolve", { id, response });
     setPendingElicitationRequests((prev) => {
       const request = prev.find((r) => r.id === id);
       if (request) {
@@ -788,6 +849,7 @@ const App = () => {
     lastToolCallOriginTabRef.current = currentTabRef.current;
 
     try {
+      console.log("[inspector] callTool start", name, params);
       // Find the tool schema to clean parameters properly
       const tool = tools.find((t) => t.name === name);
       const cleanedParams = tool?.inputSchema
@@ -809,10 +871,12 @@ const App = () => {
         "tools",
       );
 
+      console.log("[inspector] callTool response", name, response);
       setToolResult(response);
       // Clear any validation errors since tool execution completed
       setErrors((prev) => ({ ...prev, tools: null }));
     } catch (e) {
+      console.error("[inspector] callTool error", name, e);
       const toolResult: CompatibilityCallToolResult = {
         content: [
           {

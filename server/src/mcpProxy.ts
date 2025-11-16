@@ -46,6 +46,29 @@ export default function mcpProxy({
   };
 
   transportToServer.onmessage = (message) => {
+    try {
+      if (
+        isJSONRPCRequest(message) &&
+        (message as any).method === "elicitation/create"
+      ) {
+        const params: any = (message as any).params || {};
+        const mode = params.mode;
+        const url = params.url;
+        const elicitationId = params.elicitationId;
+        console.log("[inspector-proxy] elicitation/create from server");
+        if (elicitationId) console.log("  elicitationId:", elicitationId);
+        if (mode) console.log("  mode:", mode);
+        if (url) console.log("  url:", url);
+      } else if (
+        (message as any)?.method === "notifications/elicitation/complete"
+      ) {
+        const elicitationId = (message as any)?.params?.elicitationId;
+        console.log(
+          "[inspector-proxy] notifications/elicitation/complete",
+          elicitationId || "",
+        );
+      }
+    } catch {}
     if (!reportedServerSession) {
       if (transportToServer.sessionId) {
         // Can only report for StreamableHttp

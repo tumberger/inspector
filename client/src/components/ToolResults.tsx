@@ -205,10 +205,11 @@ const ToolResults = ({
                   />
                 )}
                 {item.type === "resource" &&
-                  (item.resource?.mimeType?.startsWith("audio/") ? (
+                  (item.resource?.mimeType?.startsWith("audio/") &&
+                  typeof (item.resource as any).blob === "string" ? (
                     <audio
                       controls
-                      src={`data:${item.resource.mimeType};base64,${item.resource.blob}`}
+                      src={`data:${item.resource.mimeType};base64,${(item.resource as any).blob}`}
                       className="w-full"
                     >
                       <p>Your browser does not support audio playback</p>

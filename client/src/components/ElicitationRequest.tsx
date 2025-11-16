@@ -7,6 +7,7 @@ import { generateDefaultValue } from "@/utils/schemaUtils";
 import {
   PendingElicitationRequest,
   ElicitationResponse,
+  ElicitationFormRequestData,
 } from "./ElicitationTab";
 import Ajv from "ajv";
 
@@ -23,10 +24,12 @@ const ElicitationRequest = ({
   const [validationError, setValidationError] = useState<string | null>(null);
 
   useEffect(() => {
-    const defaultValue = generateDefaultValue(request.request.requestedSchema);
+    if (request.request.mode && request.request.mode !== "form") return;
+    const formReq = request.request as ElicitationFormRequestData;
+    const defaultValue = generateDefaultValue(formReq.requestedSchema);
     setFormData(defaultValue);
     setValidationError(null);
-  }, [request.request.requestedSchema]);
+  }, [request.request]);
 
   const validateEmailFormat = (email: string): boolean => {
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -74,13 +77,15 @@ const ElicitationRequest = ({
   };
 
   const handleAccept = () => {
+    if (request.request.mode && request.request.mode !== "form") return;
     try {
-      if (!validateFormData(formData, request.request.requestedSchema)) {
+      const formReq = request.request as ElicitationFormRequestData;
+      if (!validateFormData(formData, formReq.requestedSchema)) {
         return;
       }
 
       const ajv = new Ajv();
-      const validate = ajv.compile(request.request.requestedSchema);
+      const validate = ajv.compile(formReq.requestedSchema);
       const isValid = validate(formData);
 
       if (!isValid) {
@@ -108,9 +113,10 @@ const ElicitationRequest = ({
     onResolve(request.id, { action: "cancel" });
   };
 
-  const schemaTitle =
-    request.request.requestedSchema.title || "Information Request";
-  const schemaDescription = request.request.requestedSchema.description;
+  if (request.request.mode && request.request.mode !== "form") return null;
+  const formReq = request.request as ElicitationFormRequestData;
+  const schemaTitle = formReq.requestedSchema.title || "Information Request";
+  const schemaDescription = formReq.requestedSchema.description;
 
   return (
     <div
@@ -126,9 +132,7 @@ const ElicitationRequest = ({
           )}
           <div className="mt-2">
             <h5 className="text-xs font-medium mb-1">Request Schema:</h5>
-            <JsonView
-              data={JSON.stringify(request.request.requestedSchema, null, 2)}
-            />
+            <JsonView data={JSON.stringify(formReq.requestedSchema, null, 2)} />
           </div>
         </div>
       </div>
@@ -137,7 +141,7 @@ const ElicitationRequest = ({
         <div className="space-y-2">
           <h4 className="font-medium">Response Form</h4>
           <DynamicJsonForm
-            schema={request.request.requestedSchema}
+            schema={formReq.requestedSchema}
             value={formData}
             onChange={(newValue: JsonValue) => {
               setFormData(newValue);

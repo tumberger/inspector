@@ -2,12 +2,26 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { TabsContent } from "@/components/ui/tabs";
 import { JsonSchemaType } from "@/utils/jsonUtils";
 import ElicitationRequest from "./ElicitationRequest";
+import ElicitationUrlRequest from "./ElicitationUrlRequest";
 
-export interface ElicitationRequestData {
+export type ElicitationFormRequestData = {
+  mode?: "form"; // optional for backward-compat test fixtures
   id: number;
   message: string;
   requestedSchema: JsonSchemaType;
-}
+};
+
+export type ElicitationUrlRequestData = {
+  mode?: "url"; // optional for safety
+  id: number;
+  message: string;
+  url: string;
+  elicitationId: string;
+};
+
+export type ElicitationRequestData =
+  | ElicitationFormRequestData
+  | ElicitationUrlRequestData;
 
 export interface ElicitationResponse {
   action: "accept" | "decline" | "cancel";
@@ -37,13 +51,21 @@ const ElicitationTab = ({ pendingRequests, onResolve }: Props) => {
         </Alert>
         <div className="mt-4 space-y-4">
           <h3 className="text-lg font-semibold">Recent Requests</h3>
-          {pendingRequests.map((request) => (
-            <ElicitationRequest
-              key={request.id}
-              request={request}
-              onResolve={onResolve}
-            />
-          ))}
+          {pendingRequests.map((pending) =>
+            pending.request.mode === "url" ? (
+              <ElicitationUrlRequest
+                key={pending.id}
+                request={pending}
+                onResolve={onResolve}
+              />
+            ) : (
+              <ElicitationRequest
+                key={pending.id}
+                request={pending}
+                onResolve={onResolve}
+              />
+            ),
+          )}
           {pendingRequests.length === 0 && (
             <p className="text-gray-500">No pending requests</p>
           )}

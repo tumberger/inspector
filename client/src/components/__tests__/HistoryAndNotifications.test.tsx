@@ -28,7 +28,7 @@ describe("HistoryAndNotifications", () => {
       method: "notifications/message",
       params: {
         level: "info" as const,
-        message: "First notification",
+        data: { message: "First notification" },
       },
     },
     {
